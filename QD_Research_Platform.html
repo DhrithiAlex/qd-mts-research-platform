@@ -232,6 +232,7 @@ footer{border-top:1px solid var(--border);padding:12px 32px;display:flex;justify
 </style>
 </head>
 <body>
+<div style="padding:12px 18px;background:#382c1e;color:#ffe4ad;text-align:center;font-size:13px">Illustrative educational visualization. Scores, disease presets and targeting examples are not validated clinical guidance or experimental material-selection results.</div>
 
 <!-- ═══════════════════════════════════════════════════════════════════════
      HEADER
@@ -327,11 +328,11 @@ footer{border-top:1px solid var(--border);padding:12px 32px;display:flex;justify
 
   <div id="p2qdSummary" class="selected-qd-card" style="display:none;">
     <div class="qd-title" id="p2qdName" style="color:var(--accent)">—</div>
-    <div class="qd-sub" id="p2qdSub">Select a QD material in Phase 1 to see targeting recommendations</div>
+    <div class="qd-sub" id="p2qdSub">Select a QD material in Phase 1 to see illustrative targeting examples</div>
     <div id="p2qdStats" style="display:flex;gap:14px;margin-top:10px;flex-wrap:wrap;"></div>
   </div>
   <div id="p2noSel" style="background:var(--surface2);border:1px dashed var(--border);border-radius:var(--radius);padding:18px;text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px;">
-    ← Go to <strong style="color:var(--accent)">Phase 1</strong> and click a QD material to load targeting recommendations here.
+    ← Go to <strong style="color:var(--accent)">Phase 1</strong> and click a QD material to load illustrative targeting examples here.
   </div>
 
   <div class="p2-layout" style="padding:0;gap:22px;">
@@ -397,7 +398,7 @@ footer{border-top:1px solid var(--border);padding:12px 32px;display:flex;justify
 
 <footer>
   <span>QD-MTS Research Platform · v0.2 · 2026</span>
-  <span>Prototype — not for clinical diagnostic use</span>
+  <span>Educational prototype — illustrative inputs only; not for clinical diagnostic or material selection use</span>
 </footer>
 
 <!-- ═══════════════════════════════════════════════════════════════════════
@@ -800,19 +801,21 @@ function onP1Slider(key,val) {
   updateP1();
 }
 
+function heuristicScore(raw, weights) {
+  let total=0, weightSum=0;
+  for(const key of Object.keys(weights)){
+    const v=raw[key], w=weights[key];
+    if(!Number.isFinite(v)||v<0||v>10||!Number.isFinite(w)||w<0)
+      throw new Error("Illustrative scores must be 0–10 and weights nonnegative");
+    total+=v*w; weightSum+=w;
+  }
+  return weightSum>0 ? Math.round(10*total/weightSum) : null;
+}
 function p1Score(qd) {
-  const emField = mod().modeEmField[state.mode];
-  const raw = {
-    em: qd[emField].emScore,
-    qy: Math.round(qd.qy/10),
-    tox: qd.toxScore,
-    size: qd.sizePenalty,
-    photo: qd.photostab,
-    conj: qd.conjugation,
-  };
-  let w=0,tw=0;
-  PARAMS.forEach(p=>{ w+=raw[p.key]*state.weights[p.key]; tw+=state.weights[p.key]*10; });
-  return tw>0 ? Math.round(w/tw*100) : 0;
+  return heuristicScore(p1RawScores(qd), Object.fromEntries(PARAMS.map(p=>[p.key,state.weights[p.key]])));
+}
+function displayRank(qd,scored) {
+  return qd.score===null ? "—" : 1+scored.filter(q=>q.score>qd.score).length;
 }
 
 function p1RawScores(qd) {
@@ -830,12 +833,16 @@ function p1RawScores(qd) {
 function updateP1() {
   const scored = QDS.map(q=>({...q,score:p1Score(q)})).sort((a,b)=>b.score-a.score);
   renderP1Table(scored);
-  // Recommendation
+  // Descriptive ranking only; never suggest a material for clinical use.
   const top=scored[0];
   const modeLabel = mod().modes.find(m=>m.id===state.mode).label;
+  const banner = document.getElementById('p1recText');
   document.getElementById('p1recBanner').classList.add('visible');
-  document.getElementById('p1recText').innerHTML =
-    `<strong style="color:${top.color}">${top.name}</strong> scores highest (${top.score}/100) for <em>${modeLabel}</em> imaging — Peak ~${top.emPeak} nm · Toxicity: ${top.toxicity}`;
+  if(top.score===null) banner.textContent = "No ranking: set at least one nonzero criterion weight.";
+  else {
+    const ties=scored.filter(q=>q.score===top.score).map(q=>q.name);
+    banner.textContent = "Illustrative highest score ("+top.score+"/100; "+modeLabel+"): "+ties.join(", ")+". Not a clinical or material-selection recommendation.";
+  }
   if(state.selectedQD) {
     const sel=scored.find(q=>q.id===state.selectedQD);
     if(sel) renderP1Detail(sel,scored);
@@ -848,7 +855,7 @@ function renderP1Table(scored) {
   document.getElementById('p1rankBody').innerHTML = scored.map((qd,i)=>`
     <tr onclick="selectP1QD('${qd.id}')" class="${state.selectedQD===qd.id?'selected':''}">
       <td style="text-align:center;">
-        <div class="rank-num" style="background:${i<3?rnkClr[i]+'22':'transparent'};border:1px solid ${i<3?rnkClr[i]:'var(--border)'};color:${i<3?rnkClr[i]:'var(--muted)'};">${i+1}</div>
+        <div class="rank-num" style="background:${i<3?rnkClr[i]+'22':'transparent'};border:1px solid ${i<3?rnkClr[i]:'var(--border)'};color:${i<3?rnkClr[i]:'var(--muted)'};">${displayRank(qd,scored)}</div>
       </td>
       <td><div style="font-weight:600;color:${qd.color};">${qd.name}</div>
           <div style="font-size:10px;color:var(--muted);">Peak ~${qd.emPeak} nm · ${qd.size}</div></td>
@@ -856,8 +863,8 @@ function renderP1Table(scored) {
       <td><span style="display:inline-flex;align-items:center;font-size:11px;"><span class="tox-dot" style="background:${qd.toxColor};"></span>${qd.toxicity}</span></td>
       <td>
         <div class="score-bar-wrap">
-          <div class="score-bar"><div class="score-bar-fill" style="width:${qd.score}%;background:${qd.color};"></div></div>
-          <div class="score-num" style="color:${qd.color};">${qd.score}</div>
+          <div class="score-bar"><div class="score-bar-fill" style="width:${qd.score ?? 0}%;background:${qd.color};"></div></div>
+          <div class="score-num" style="color:${qd.color};">${qd.score ?? "—"}</div>
         </div>
       </td>
     </tr>`).join('');
@@ -882,12 +889,12 @@ function renderP1Detail(qd,scored) {
   document.getElementById('p1notes').innerHTML=`<strong style="color:var(--text)">Analysis:</strong> ${noteText}`;
   const raw=p1RawScores(qd);
   document.getElementById('p1detStats').innerHTML=`
-    <div class="detail-stat"><div class="dval" style="color:${qd.color}">${qd.score}</div><div class="dlbl">Overall Score</div></div>
+    <div class="detail-stat"><div class="dval" style="color:${qd.color}">${qd.score ?? "—"}</div><div class="dlbl">Heuristic Score</div></div>
     <div class="detail-stat"><div class="dval">${qd.qy}%</div><div class="dlbl">Quantum Yield</div></div>
     <div class="detail-stat"><div class="dval">~${qd.emPeak} nm</div><div class="dlbl">Peak Emission</div></div>
     <div class="detail-stat"><div class="dval">${qd.size}</div><div class="dlbl">Core Size</div></div>
     <div class="detail-stat"><div class="dval" style="color:${qd.toxColor}">${qd.toxicity}</div><div class="dlbl">Toxicity</div></div>
-    <div class="detail-stat"><div class="dval">${scored.findIndex(q=>q.id===qd.id)+1}/${scored.length}</div><div class="dlbl">Rank</div></div>`;
+    <div class="detail-stat"><div class="dval">${displayRank(qd,scored)}/${scored.length}</div><div class="dlbl">Rank</div></div>`;
   renderP1Radar(qd,raw);
   renderP1Bar(qd,scored);
 }
