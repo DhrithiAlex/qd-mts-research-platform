@@ -1,0 +1,34 @@
+{
+  "inputs": {
+    "stability": 3,
+    "signal": 4,
+    "fabrication": 2,
+    "resource": 1
+  },
+  "metrics": {
+    "Candidate A": 71.0,
+    "Candidate B": 70.0,
+    "Candidate C": 68.0,
+    "Highest illustrative score": "A"
+  },
+  "plot": {
+    "xlabel": "Fictional candidate (1=A, 2=B, 3=C)",
+    "ylabel": "Weighted score (0\u2013100)",
+    "series": [
+      {
+        "name": "Synthetic score",
+        "x": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "y": [
+          71.0,
+          70.0,
+          68.0
+        ]
+      }
+    ]
+  },
+  "note": "All four criteria values are invented numbers. This is weighted arithmetic, not a validated materials prediction, biomedical classifier or clinical recommendation."
+}
